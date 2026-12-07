@@ -193,8 +193,11 @@ function renderWeek(){
   if(!list.length){$('#weekView').innerHTML=`<div class="empty">${t('empty')}</div>`;return;}
   const head=`<tr><th style="text-align:left">${t('wRoute')}</th>${DAYS.map(d=>`<th>${d[lang]} ${fmt(d.d)}</th>`).join('')}<th>Σ</th></tr>`;
   const rows=keys.map(k=>{const [p,ds]=k.split('_');let so=0,sc=0;
-    const cells=DAYS.map(d=>{const o=list.find(x=>x.plant===p&&x.dest===ds&&x.date===d.d); if(!o) return '<td>·</td>'; so+=o.ordered; sc+=o.conf.wagons; const s=stateOf(o);
-      return `<td><button class="cell ${s}" data-jump="${o.id}" title="${o.id}"><b>${o.conf.wagons}${o.conf.wagons!==o.ordered?`<span style="font-size:11px;opacity:.7">/${o.ordered}</span>`:''}</b><small>${{open:t('sOpen'),draft:t('sDraft'),ok:'✓',dev:'⚠'}[s]}</small></button></td>`;}).join('');
+    // B1: every transport of the route on that day gets its own button (two trains on the same route and day are both shown and summed)
+    const cells=DAYS.map(d=>{const os=list.filter(x=>x.plant===p&&x.dest===ds&&x.date===d.d); if(!os.length) return '<td>·</td>';
+      const btns=os.map(o=>{so+=o.ordered; sc+=o.conf.wagons; const s=stateOf(o);
+        return `<button class="cell ${s}" data-jump="${o.id}" title="${o.id}"><b>${o.conf.wagons}${o.conf.wagons!==o.ordered?`<span style="font-size:11px;opacity:.7">/${o.ordered}</span>`:''}</b><small>${{open:t('sOpen'),draft:t('sDraft'),ok:'✓',dev:'⚠'}[s]}</small></button>`;}).join('');
+      return os.length>1?`<td><div style="display:flex;flex-direction:column;gap:4px">${btns}</div></td>`:`<td>${btns}</td>`;}).join('');
     return `<tr><td class="rt">${p} → ${ds}<span>${PLANTS[p]} → ${DESTS[ds]}</span></td>${cells}<td class="num"><b>${sc}</b>/${so}</td></tr>`;}).join('');
   $('#weekView').innerHTML=`<div class="week"><table>${head}${rows}</table></div><div class="legend">${t('legend').map((l,i)=>`<span><span class="sw" style="background:${['var(--muted)','var(--draft)','var(--ok)','var(--warn)'][i]}"></span>${l}</span>`).join('')}<span>${lang==='de'?'Zelle antippen = Transport bearbeiten':'Tap a cell to edit the transport'}</span></div>`;
 }
