@@ -26,6 +26,8 @@ const ENDPOINTS = {
         orderSubmit: 'https://28ade5d300a5e6ea8868bd488be7b8.49.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/19/workflows/c36e15c066a441c7a191c795914dfabf/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=r3YhtkDgMqrGo--YkKcFlDSxk3s1MNUeBbdhSILi_8A',
         linkOpened: 'https://28ade5d300a5e6ea8868bd488be7b8.49.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/24/workflows/87ea10bb96e5482bac24f7917429d11c/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=t3dgwqs3C8OkUubJ363hrmx559IGMkUzF8qB1vJ2Ouw',
         dunningReasons: 'https://28ade5d300a5e6ea8868bd488be7b8.49.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/09/workflows/e78222f842354579ade3bb9db6b06384/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=rzY1EyyoxDpxBbv4aBtw_34BWrTUPYMLyooApZkBfik',
+        // flow "Transportstatus lesen" in PROD (turned on 10.12.2026)
+        statusRead: 'https://28ade5d300a5e6ea8868bd488be7b8.49.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/09/workflows/6f1c0492ec624646a80995618f02da4e/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=KKUHP3JjPQAFyy4Uv2ct00p58LswLXUIKhf_YssMjfI',
     },
 }[RTS_ENV];
 
