@@ -61,11 +61,20 @@ const RtsV2Map = (function () {
     /** One transport of the mask -> one entry of payload.orders (all strings the flow schema requires are present) */
     function toSubmit(o) {
         const c = o.conf;
+        // 0 wagons = the provider does not run this train (Katharina 10.12.): no departure/arrival data is sent,
+        // the write-back flow stores empty dates as null
+        if ((parseInt(c.wagons, 10) || 0) === 0) {
+            return {
+                orderId: o.id, wagons: 0, orderedWagons: o.ordered, transportDate: o.date || '', originalTransportDate: o.date || '',
+                deliveryDate: '', wagonProfile: c.profile || '', wagonType: c.type || '', departureArrivalSlot: '', departureDate: '',
+                departureTime: '', destinationArrivalSlot: '', destinationDepartureTime: '', reasonUnderdelivery: c.reason || '', comment: c.comment || ''
+            };
+        }
         return {
             orderId: o.id,
             wagons: parseInt(c.wagons, 10) || 0,
             orderedWagons: o.ordered,
-            transportDate: c.depDate || '',          // confirmed transport date = departure day at the plant
+            transportDate: c.depDate || o.date || '', // confirmed transport date = departure day at the plant (0 wagons: no departure -> ordered day)
             originalTransportDate: o.date || '',
             deliveryDate: c.delDate || '',
             wagonProfile: c.profile || '',
@@ -85,6 +94,28 @@ const RtsV2Map = (function () {
         const c = o.conf;
         const same = c.wagons === o.ordered && c.depDate === o.date && !!o.profile && c.profile === o.profile && !!o.type && c.type === o.type;
         return same ? '13' : '12.2';
+    }
+
+    /**
+     * Short links (F10 from 10.12.2026) carry only the WP numbers. The order data then comes from the flow
+     * "Transportstatus lesen": each transport has an `order` object with the same keys the old link data had.
+     * Returns the link-style list for Utils.normalizeOrder (unknown WP numbers are dropped).
+     */
+    function linkFromStatus(transports) {
+        return (transports || []).filter(t => t && t.found !== false && t.order && t.orderId != null)
+            .map(t => Object.assign({}, t.order, { orderId: String(t.orderId) }));
+    }
+
+    /** Short-link parameters after '#': ids (comma list), s (supplier), cw, dl (deadline yyyy-MM-ddTHH:mmZ, UTC) */
+    function shortLink(hash) {
+        const p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+        const ids = String(p.get('ids') || '').split(',').map(x => x.trim()).filter(Boolean);
+        const dl = String(p.get('dl') || '');
+        // F10 sends the deadline in UTC ("…Z"), so every provider sees it in their own time zone
+        const m = dl.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2})?(Z?)$/);
+        let deadline = null;
+        if (m) deadline = m[6] ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])) : new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+        return { ids: [...new Set(ids)], supplier: p.get('s') || '', cw: p.get('cw') || '', deadline };
     }
 
     const PROFILE_BY_VALUE = { 914890000: 'G1', 914890001: 'G2' };
@@ -122,7 +153,7 @@ const RtsV2Map = (function () {
         return locked;
     }
 
-    return { PROFILES, TYPES, SLOTS, iso, slotOut, slotIn, fromLink, toSubmit, statusAfterSend, applyStatus };
+    return { PROFILES, TYPES, SLOTS, iso, slotOut, slotIn, fromLink, toSubmit, statusAfterSend, applyStatus, linkFromStatus, shortLink };
 })();
 
 if (typeof module !== 'undefined') module.exports = RtsV2Map;

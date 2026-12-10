@@ -87,5 +87,26 @@ const gone = M.fromLink(ordersFromUrl(search));
 eq('lock: a transport that no longer exists is locked too', [M.applyStatus(gone, [{ orderId: 'WP-1501', found: false, open: false }]), gone[0].status], [1, 'sent']);
 eq('lock: no status answer -> nothing locked', M.applyStatus(M.fromLink(ordersFromUrl(search)), []), 0);
 
+// --- 10.12.2026: short links, 0 wagons ---
+const sl = M.shortLink('#ids=WP-1974,WP-1965,WP-1974&s=ARS%20Altmann&cw=51&dl=2026-12-11T08:30Z');
+eq('short link: unique ids, supplier, cw', [sl.ids, sl.supplier, sl.cw], [['WP-1974', 'WP-1965'], 'ARS Altmann', '51']);
+eq('short link: deadline is UTC', sl.deadline.toISOString(), '2026-12-11T08:30:00.000Z');
+eq('short link: no ids in an old link', M.shortLink('#data=abc').ids, []);
+const st = [
+    { orderId: 'WP-1974', found: true, open: true, order: { supplier: 'ARS Altmann', cw: 51, wagons: 24, transportDate: '14.12.2026', wagonProfile: 'G2', wagonType: 'Geschlossen', Departure: 'ZEEBRUGGE PORT OF DEPARTURE', Destination: 'DINGOLFING WERK 2.4', departureDate: '' } },
+    { orderId: 'WP-0000', found: false, open: false }
+];
+const fromSt = M.linkFromStatus(st);
+eq('status order data -> link list (unknown dropped)', fromSt.map(o => o.orderId), ['WP-1974']);
+const norm = { orderId: fromSt[0].orderId, supplier: fromSt[0].supplier, cw: fromSt[0].cw, wagons: fromSt[0].wagons, transportDate: fromSt[0].transportDate,
+               wagonProfile: fromSt[0].wagonProfile, wagonType: fromSt[0].wagonType, departure: fromSt[0].Departure, destination: fromSt[0].Destination };
+const m0 = M.fromLink([norm])[0];
+eq('status order data -> mask model', [m0.id, m0.date, m0.ordered, m0.profile, m0.type, m0.plant], ['WP-1974', '2026-12-14', 24, 'G2', 'Geschlossen', 'ZEEBRUGGE PORT OF DEPARTURE']);
+m0.conf.wagons = 0; m0.conf.delDate = ''; m0.conf.reason = '15 Streik'; m0.conf.comment = 'kein Zug';
+const p0 = M.toSubmit(m0);
+eq('0 wagons: no dates/slots, transport date = ordered day', [p0.wagons, p0.transportDate, p0.deliveryDate, p0.departureDate, p0.departureArrivalSlot, p0.destinationArrivalSlot, p0.departureTime],
+   [0, '2026-12-14', '', '', '', '', '']);
+eq('0 wagons: every required string present', ['orderId', 'transportDate', 'deliveryDate', 'wagonProfile', 'wagonType', 'departureArrivalSlot', 'departureTime', 'destinationArrivalSlot', 'destinationDepartureTime', 'reasonUnderdelivery', 'comment', 'departureDate'].every(k => typeof p0[k] === 'string'), true);
+
 console.log(failed ? `\n${failed} test(s) FAILED` : '\nall tests passed');
 process.exit(failed ? 1 : 0);

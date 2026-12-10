@@ -23,7 +23,7 @@
   </form>
 </div>
 <div class="gatewrap" id="loading" hidden><div class="gatecard"><p>Transporte werden geladen …</p></div></div>
-<div class="gatewrap" id="noData" hidden><div class="gatecard"><h1>Keine Bestelldaten</h1><p>In diesem Link wurden keine Transporte übergeben. Bitte den Link aus der E-Mail vollständig öffnen oder die BMW Logistik informieren.</p></div></div>
+<div class="gatewrap" id="noData" hidden><div class="gatecard"><h1>Keine Bestelldaten</h1><p id="noDataText">In diesem Link wurden keine Transporte übergeben. Bitte den Link aus der E-Mail vollständig öffnen oder die BMW Logistik informieren.</p></div></div>
 <dialog id="askDlg"><p id="askText"></p><div class="askacts"><button class="btn" id="askNo" type="button"></button><button class="btn primary" id="askOk" type="button"></button></div></dialog>
 <header class="top">
   <div class="in">
@@ -74,6 +74,7 @@
     <div class="info" id="bInfo"></div>
     <div class="saved" id="savedNote"></div>
     <div class="sp"></div>
+    <button class="btn" id="saveDraft" type="button" disabled>Zwischenspeichern</button>
     <button class="btn primary" id="sendShown" disabled>Angezeigte bestätigen</button>
   </div>
 </div>

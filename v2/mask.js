@@ -1,5 +1,5 @@
-/* GENERATED from the approved prototype by work/rts/mask-redesign/live/build_order_mask.py – change the
-   prototype or the build script, not this file. */
+/* Generated once from the approved prototype (work/rts/mask-redesign/live/build_order_mask.py); maintained by
+   hand since 10.12.2026 (short links, deadline, 0-wagon rule, drafts) – edit this file, not the prototype. */
 function startMask(LIVE){
 
 /* ---------------- data: the transports of this link (built by RtsV2Map.fromLink in app.js) ---------------- */
@@ -26,7 +26,7 @@ const T={
    sOpen:'11 · Offen',sDraft:'Entwurf (nicht gesendet)',sSent:'12 / 13 · Bestätigt',sDev:'12.2 · Mit Abweichung',wagonsKpi:'Wagen bestätigt',
    ordered:'Bestellt',confirmed:'Bestätigt',departure:'Abfahrt Werk',arrival:'Ankunft Senke',missing:'fehlt noch',
    edit:'Details',save:'Speichern',okShort:'Wie bestellt',sendDrafts:n=>`Entwürfe senden (${n})`,selected:n=>`${n} ausgewählt`,
-   info:(o,d,s)=>`<b>${o}</b> offen · <b>${d}</b> Entwurf · <b>${s}</b> bestätigt`,saved:t=>`Entwurf gespeichert · ${t}`,
+   info:(o,d,s)=>`<b>${o}</b> offen · <b>${d}</b> Entwurf · <b>${s}</b> bestätigt`,saved:t=>`Zwischengespeichert · ${t}`,
    plantCol:'Werk (Abgang)',destCol:'Senke (Ziel)',more:'Bemerkung',
    fWagons:'Bestätigte Wagen',fProfile:'Wagenprofil',fType:'Wagentyp',fTdate:'Transportdatum',fArr:'Ankunft am Werk (2 h)',fDepDate:'Abfahrt Datum',fDepTime:'Abfahrt Uhrzeit',
    fDelDate:'Ankunft Senke Datum',fDelSlot:'Ankunft Senke (2 h)',fReason:'Grund der Abweichung',fComment:'Kommentar',
@@ -46,7 +46,7 @@ const T={
    sOpen:'11 · Open',sDraft:'Draft (not sent)',sSent:'12 / 13 · Confirmed',sDev:'12.2 · With deviation',wagonsKpi:'Wagons confirmed',
    ordered:'Ordered',confirmed:'Confirmed',departure:'Departure plant',arrival:'Arrival destination',missing:'missing',
    edit:'Details',save:'Save',okShort:'As ordered',sendDrafts:n=>`Send drafts (${n})`,selected:n=>`${n} selected`,
-   info:(o,d,s)=>`<b>${o}</b> open · <b>${d}</b> draft · <b>${s}</b> confirmed`,saved:t=>`Draft saved · ${t}`,
+   info:(o,d,s)=>`<b>${o}</b> open · <b>${d}</b> draft · <b>${s}</b> confirmed`,saved:t=>`Saved · ${t}`,
    plantCol:'Plant (origin)',destCol:'Destination',more:'Note',
    fWagons:'Confirmed wagons',fProfile:'Wagon profile',fType:'Wagon type',fTdate:'Transport date',fArr:'Arrival at plant (2 h)',fDepDate:'Departure date',fDepTime:'Departure time',
    fDelDate:'Arrival destination date',fDelSlot:'Arrival destination (2 h)',fReason:'Reason for deviation',fComment:'Comment',
@@ -90,19 +90,55 @@ let lockedOnOpen=LIVE.locked||0, lastSentAt='';
 const fmtAt=v=>{const d=new Date(v); return v&&!isNaN(d)?d.toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',',''):'';};
 orders.forEach(o=>{ if(o.lockedOnOpen&&o.confirmedAt){ o.sentAt=fmtAt(o.confirmedAt); } });
 function saveSent(){}
-function renderLock(){const el=document.getElementById('lockBar'); if(!el) return; const n=lockedOnOpen; el.hidden=!n; if(!n) return; const L=lang==='de';
+function renderLock(){const el=document.getElementById('lockBar'); if(!el) return; const L=lang==='de';
+  if(expired){ el.hidden=false; const dt=dueText(lang); el.innerHTML=`<span><b>${L?'Bestätigungsfrist abgelaufen':'Confirmation deadline passed'}</b> (${dt.d} · ${dt.t}). ${L?'Nicht beantwortete Transporte gelten als wie bestellt bestätigt (12.1). Änderungen bitte an die BMW Logistik melden.':'Unanswered transports count as confirmed as ordered (12.1). Please report changes to BMW Logistics.'}</span>`; return; }
+  const n=lockedOnOpen; el.hidden=!n; if(!n) return;
   el.innerHTML=`<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg><span>${L?`<b>${n} ${n===1?'Transport':'Transporte'}</b> aus diesem Link ${n===1?'ist':'sind'} in RTS bereits bearbeitet und ${n===1?'ist':'sind'} gesperrt. Änderungen daran bitte an die BMW Logistik melden.`
     :`<b>${n} transport${n===1?'':'s'}</b> from this link ${n===1?'has':'have'} already been processed in RTS and ${n===1?'is':'are'} locked. Please report changes to BMW Logistics.`}</span>`;}
+/* Deadline (K5/K6): F10 puts it into the link (dl=, UTC). F12.1 runs at that time and sets every unanswered
+   transport to 12.1, and the write-back flow ignores answers after that – so the mask locks itself too. */
+const DEADLINE=LIVE.deadline instanceof Date&&!isNaN(LIVE.deadline)?LIVE.deadline:null;
+let expired=false;
+const dueText=(L)=>{if(!DEADLINE) return {d:'',t:''}; const loc=L==='de'?'de-DE':'en-GB';
+  return {d:DEADLINE.toLocaleDateString(loc,{weekday:'short',day:'2-digit',month:'2-digit'}).replace(',',''), t:DEADLINE.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'})+(L==='de'?' Uhr':'')};};
+function checkExpired(){
+  if(!DEADLINE||expired||Date.now()<DEADLINE.getTime()) return false;
+  expired=true;
+  orders.filter(o=>o.status!=='sent').forEach(o=>{o.status='sent'; o.lockedOnOpen=true; o.expired=true; o.rts='12.1'; o.conf=JSON.parse(JSON.stringify(o.base));});
+  clearDraft(); return true;
+}
+
+/* Drafts (K3, Katharina 10.12.): "Zwischenspeichern" keeps unsent changes in THIS browser, per supplier + CW.
+   Nothing reaches RTS until "Senden". On the next visit open transports get the saved values back. */
+const DRAFT_KEY='rtsOrderDraft:'+(LIVE.supplier||'')+':'+(LIVE.cw||'');
+let dirty=false;
+function readDraft(){try{return JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');}catch(e){return null;}}
+function clearDraft(ids){try{ if(!ids){localStorage.removeItem(DRAFT_KEY);return;} const d=readDraft(); if(!d) return; ids.forEach(id=>delete d.rows[id]);
+  Object.keys(d.rows).length?localStorage.setItem(DRAFT_KEY,JSON.stringify(d)):localStorage.removeItem(DRAFT_KEY);}catch(e){}}
+function saveDraft(){
+  const rows={}; orders.filter(o=>o.status==='draft').forEach(o=>{rows[o.id]=o.conf;});
+  const at=new Date();
+  try{ Object.keys(rows).length?localStorage.setItem(DRAFT_KEY,JSON.stringify({at:at.toISOString(),rows})):localStorage.removeItem(DRAFT_KEY); }
+  catch(e){ toast(lang==='de'?'Zwischenspeichern ist in diesem Browser nicht möglich.':'Saving is not possible in this browser.',true); return; }
+  dirty=false; lastSaved=fmtAt(at.toISOString()); render();
+  toast(lang==='de'?`${Object.keys(rows).length} Transport${Object.keys(rows).length===1?'':'e'} zwischengespeichert – noch nicht gesendet`:`${Object.keys(rows).length} transport${Object.keys(rows).length===1?'':'s'} saved – not sent yet`);
+}
+function restoreDraft(){
+  const d=readDraft(); if(!d||!d.rows) return 0; let n=0;
+  orders.forEach(o=>{const c=d.rows[o.id]; if(!c||o.status!=='open') return; o.conf=Object.assign({},o.conf,c); o.status='draft'; n++;});
+  if(n) lastSaved=fmtAt(d.at); return n;
+}
 function persist(){
-  lastSaved=null;
+  dirty=true;
   saveSent();
 }
 
 function validate(o){
   const e={}, c=o.conf;
   if(!c.profile||!c.type) e.pt=lang==='de'?'Wagenprofil und Wagentyp auswählen.':'Choose wagon profile and type.';
-  if(!c.depDate||!c.depTime) e.dep=t('errDep');
-  if(!c.delDate) e.del=t('errDelMissing');
+  const none=(parseInt(c.wagons,10)||0)===0;   // 0 wagons = train not confirmed: no departure/arrival needed
+  if(!none&&(!c.depDate||!c.depTime)) e.dep=t('errDep');
+  if(!none&&!c.delDate) e.del=t('errDelMissing');
   else if(c.delDate&&c.depDate&&c.delDate<c.depDate) e.del=t('errDel');
   else if(c.delDate&&c.delDate<c.date) e.del=t('errDel');
   if(isUnder(o)){ if(!c.reason) e.reason=t('errReason'); if(!c.comment.trim()) e.comment=t('errComment'); }
@@ -204,13 +240,14 @@ function renderWeek(){
 function renderBars(){
   const c={open:0,draft:0,sent:0}; orders.forEach(o=>c[o.status]++);
   $('#bInfo').innerHTML=t('info')(c.open,c.draft,c.sent);
-  $('#savedNote').innerHTML=lastSaved&&c.draft?`💾 ${t('saved')(lastSaved)}`:'';
+  $('#savedNote').innerHTML=lastSaved&&c.draft?`${t('saved')(lastSaved)}${dirty?(lang==='de'?' · <b>neue Änderungen nicht gespeichert</b>':' · <b>new changes not saved</b>'):''}`:(c.draft&&dirty?(lang==='de'?'Änderungen noch nicht gespeichert':'Changes not saved yet'):'');
+  const sv=$('#saveDraft'); if(sv){sv.disabled=expired||!c.draft; sv.textContent=lang==='de'?'Zwischenspeichern':'Save for later';}
   const sd=$('#sendShown'), no=openShown().length; sd.textContent=lang==='de'?`Angezeigte bestätigen (${no})`:`Confirm shown (${no})`; sd.disabled=!no;
 }
 function render(){
   document.querySelectorAll('[data-i]').forEach(el=>{const v=T[lang][el.dataset.i]; if(typeof v==='string') el.textContent=v;});
   $('#q').placeholder=lang==='de'?'Suchen: WP-Nummer, Werk, Senke …':'Search: WP number, plant, destination …';
-  $('#dueCard').title=T[lang].autoNote;
+  $('#dueCard').title=T[lang].autoNote; renderDue();
   renderLock(); renderSummary(); renderFilters();
   $('#listView').hidden=view!=='list'; $('#weekView').hidden=view!=='week'; $('#tableView').hidden=view!=='table';
   view==='list'?renderList():view==='week'?renderWeek():renderTable(); renderBars(); countdown(); restoreFocus(); themeUi();
@@ -222,6 +259,7 @@ function touch(o){ if(o.status==='open') o.status='draft'; persist(); }
 function toast(msg,bad){const el=$('#toast');el.textContent=msg;el.style.background=bad?'var(--bad)':'';el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2600);}
 function fillDefaults(o){const c=o.conf; if(!c.depDate) c.depDate=c.date; if(!c.depTime) c.depTime='14:00'; if(!c.arrSlot) c.arrSlot='06:00 – 08:00'; if(!c.delDate) c.delDate=addDays(c.depDate,transit[o.dest]||1); if(!c.delSlot) c.delSlot='08:00 – 10:00';}
 async function send(list){
+  if(checkExpired()||expired){ render(); toast(lang==='de'?'Die Bestätigungsfrist ist abgelaufen – es kann nichts mehr gesendet werden.':'The confirmation deadline has passed – nothing can be sent any more.',true); return; }
   let bad=0; const good=[];
   list.forEach(o=>{ if(o.status==='sent'||o._sending) return; o._tried=true; if(Object.keys(validate(o)).length){bad++;return;} good.push(o); });
   if(!good.length){ render(); if(bad) toast(t('toastBlocked')(bad),true); return; }
@@ -230,8 +268,13 @@ async function send(list){
   good.forEach(o=>o._sending=false);
   if(res.success){
     const at=new Date().toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');
-    good.forEach(o=>{o.rts=RtsV2Map.statusAfterSend(o); o.status='sent'; o.sentAt=at; selected.delete(o.id);});
-    persist(); render(); toast(t('toastSent')(good.length));
+    // rows the live status check found closed were locked by app.js (o.lockedOnOpen) and not sent
+    const sentNow=good.filter(o=>!o.lockedOnOpen), closed=good.length-sentNow.length;
+    sentNow.forEach(o=>{o.rts=RtsV2Map.statusAfterSend(o); o.status='sent'; o.sentAt=at; selected.delete(o.id);});
+    if(closed){ lockedOnOpen+=closed; good.filter(o=>o.lockedOnOpen).forEach(o=>selected.delete(o.id)); }
+    clearDraft(good.map(o=>o.id)); saveSent(); render();
+    if(sentNow.length) toast(t('toastSent')(sentNow.length));
+    if(closed) setTimeout(()=>toast(lang==='de'?`${closed} Transport${closed===1?' ist':'e sind'} in RTS nicht mehr offen (Frist abgelaufen oder schon bearbeitet) und wurde${closed===1?'':'n'} nicht gesendet.`:`${closed} transport${closed===1?' is':'s are'} no longer open in RTS (deadline passed or already processed) and ${closed===1?'was':'were'} not sent.`,true),sentNow.length?2700:0);
     if(bad) setTimeout(()=>toast(t('toastBlocked')(bad),true),2700);
   } else { render(); toast(res.message,true); }
 }
@@ -433,17 +476,29 @@ function exportCsv(list){
 
 
 function countdown(){
-  const dl=new Date('2026-10-08T09:30:00'), now=new Date(), ms=dl-now; const el=$('#countdown'); if(!el) return;
+  if(checkExpired()) { render(); return; }
+  const el=$('#countdown'); if(!el||!DEADLINE) return; const ms=DEADLINE-new Date();
   if(ms<=0||ms>7*864e5){el.textContent='';return;} const h=Math.floor(ms/36e5), m=Math.floor(ms%36e5/6e4); el.textContent='· '+t('countdown')(`${h} h ${String(m).padStart(2,'0')} min`);
 }
 setInterval(countdown,30000);
+function renderDue(){ if(!DEADLINE) return; const dt=dueText(lang), L=lang==='de';
+  const card=$('#dueCard'), hd=document.querySelector('.deadline');
+  card.style.display=''; hd.style.display='';
+  card.querySelector('[data-i="fDueV"]').textContent=dt.d; card.querySelector('[data-i="fDueT"]').textContent=dt.t;
+  hd.querySelector('b').textContent=`${dt.d} · ${dt.t}`;
+  card.title=L?`Nicht bestätigte Transporte gelten am ${dt.d} um ${dt.t} automatisch als wie bestellt bestätigt (Status 12.1).`:`Unconfirmed transports count as confirmed as ordered on ${dt.d} at ${dt.t} (status 12.1).`;
+  card.classList.toggle('over',expired);}
 (function(){const name=LIVE.supplier||'';
   $('#supName').textContent=name||'–'; $('#supIni').textContent=name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
   const ds=orders.map(o=>o.date).filter(Boolean).sort(), f=d=>d.split('-').reverse().slice(0,2).join('.')+'.';
   $('#kwNo').textContent=LIVE.cw?'KW '+LIVE.cw:'–'; $('#kwRange').textContent=ds.length?(ds[0]===ds[ds.length-1]?f(ds[0]):f(ds[0])+' – '+f(ds[ds.length-1]))+ds[0].slice(0,4):'';
   document.title='RTS Waggonbestellung'+(name?' · '+name:'');})();
 $('#qtimes').innerHTML=Array.from({length:96},(_,i)=>`<option value="${String(Math.floor(i/4)).padStart(2,'0')}:${String(i%4*15).padStart(2,'0')}">`).join('');
-window.addEventListener('beforeunload',e=>{if(orders.some(o=>o.status==='draft')){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty&&orders.some(o=>o.status==='draft')){e.preventDefault();e.returnValue='';}});
+$('#saveDraft').onclick=saveDraft;
+checkExpired();
+const restored=expired?0:restoreDraft();
 render();
+if(restored) setTimeout(()=>toast(lang==='de'?`Zwischenstand vom ${lastSaved} geladen (${restored} Transport${restored===1?'':'e'}) – noch nicht gesendet`:`Saved state from ${lastSaved} loaded (${restored} transport${restored===1?'':'s'}) – not sent yet`),400);
 
 }
