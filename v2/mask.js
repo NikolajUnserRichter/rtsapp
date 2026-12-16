@@ -206,8 +206,8 @@ function detailHTML(o){
       ${f('x',t('fDelSlot'),slot('delSlot',c.delSlot))}</div>
     <div class="dcol"><h4>⚠ ${t('hDev')}</h4>
       ${isUnder(o)?`<div class="devnote">⚠ <span>${t('devNote')}</span></div>`:`<p class="hint" style="color:var(--muted);margin:0 0 10px">${t('noDev')}</p>`}
-      ${f('reason',t('fReason'),`<select data-f="reason" ${dis}><option value="">${t('chooseReason')}</option>${REASONS.map(r=>`<option ${r===c.reason?'selected':''}>${r}</option>`).join('')}</select>`,dev)}
-      ${f('comment',t('fComment'),`<textarea data-f="comment" ${dis} placeholder="${lang==='de'?'Freitext …':'Free text …'}">${c.comment}</textarea>`,dev)}</div>
+      ${f('reason',t('fReason'),`<select data-f="reason" ${dis}><option value="">${t('chooseReason')}</option>${REASONS.map(r=>`<option ${r===c.reason?'selected':''}>${r}</option>`).join('')}</select>`,isUnder(o))}
+      ${f('comment',t('fComment'),`<textarea data-f="comment" ${dis} placeholder="${lang==='de'?'Freitext …':'Free text …'}">${c.comment}</textarea>`,isUnder(o))}</div>
   </div>
   ${sent?`<div class="dfoot"><span class="pill p-ok"><i></i>${t('sentAt')} · ${o.sentAt||''}</span></div>`:
   `<div class="dfoot"><button class="btn" data-a="reset">${t('reset1')}</button><span class="sp"></span><button class="btn" data-a="close">${t('saveDraft')}</button><button class="btn primary" data-a="send">${t('saveSend')}</button></div>`}`;
@@ -398,7 +398,8 @@ function renderTable(){
       <td class="cp"><div class="pair">${ctl(o,'depDate')}${ctl(o,'depTime')}</div>${cpy(o,'dep')}</td>
       <td class="grp cp"><div class="pair">${ctl(o,'delDate',`min="${c.depDate||c.date}"`)}${ctl(o,'delSlot')}</div>${cpy(o,'del')}</td>
       <td class="act">${sent?`<span class="sentinfo">${o.lockedOnOpen&&!o.sentAt?(L?'gesperrt':'locked'):'✓ '+(o.sentAt||'')}</span>`:`<button class="btn primary" data-ta="send" data-id="${o.id}" ${o._sending?'disabled':''}>${o._sending?(L?'Sendet …':'Sending …'):(L?'Senden':'Send')}</button>`}</td></tr>`;
-    const devRow=(isUnder(o)&&!sent)?`<tr class="devrow"><td colspan="6"><div class="devline">
+    // Nr. 71 (16.12.2026): comment line for ANY deviation (more wagons, other date …); validate() still requires it only for under-delivery
+    const devRow=(isDev(o)&&!sent)?`<tr class="devrow"><td colspan="6"><div class="devline">
         <span class="devsum">⚠ ${devList(o).map(x=>`<span>${x}</span>`).join('')}</span>
         <div class="devf">${ctl(o,'reason')}</div><div class="devf grow">${ctl(o,'comment')}</div></div></td></tr>`:'';
     return grp+main+devRow;
